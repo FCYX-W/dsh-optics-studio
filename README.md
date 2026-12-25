@@ -1,0 +1,205 @@
+# dsh-optics-studio · DeepSeek Harness 光学设计台
+
+把“提指标 → 查资料、算理论 → 给候选并等用户选 → 建模 → 仿真实测 → 分轮优化 → 可制造性/公差预筛 → 自动返工 → ZMX 核对 → 报告”串成一个可追溯工作流的 DeepSeek Harness（DSH）插件 + Skill。
+
+> **English summary.** `dsh-optics-studio` is a DeepSeek Harness plugin and skill for coaxial optical-system design. It searches documented starting-point ideas, computes first-order feasibility, asks the user to choose a candidate, then builds and optimizes a real sequential ray-tracing model with [Optiland](https://github.com/HarrisonKramer/optiland). It performs solid-geometry checks, sensitivity/worst-case/RSS tolerance analysis and Monte Carlo yield estimation, stops after three failed automatic redesign passes, and can export a native `.zmx` for checking in Ansys Zemax OpticStudio. **All numerical results are Optiland results, not Zemax measurements.** The UI is currently Chinese.
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)
+![DSH](https://img.shields.io/badge/DeepSeek%20Harness-plugin-4B6BFB)
+![Version](https://img.shields.io/badge/version-0.3.0-success)
+
+## 它解决什么问题
+
+不少“光学优化脚本”会直接拿一个种子镜头反复压评价函数，却忽略三件事：初始结构是否适合、用户是否同意结构变更、图纸上的好指标能否制造。本项目把这几件事放到同一个有状态的工作台里：
+
+- **先讨论再建模**：工作波段、焦距、F 数、视场、探测器、长度/厚度边界、验收门限先整理成规格；缺项和假设明确列出。
+- **先理论再优化**：先查成熟设计思路并记录来源，再用一阶公式自行分配光焦度、估算曲率/厚度并校核。理论不达标不进入正式建模。
+- **用户选结构，插件管调参**：理论阶段给出多种拓扑的优缺点和明确推荐，由用户选定后才建模。增删镜片、拆合胶合、换材料体系、新增非球面必须额外征得用户同意。
+- **真实数值引擎**：基线、点列、FFT MTF、优化和公差均调用 Optiland 实际追迹；不是让语言模型“编曲线”，也不是 Zemax ZOS-API。
+- **可制造性是一票否决**：按全口径局部厚度和相邻曲面矢高检查真实间隙；只比较顶点间隔会把“两片玻璃穿模”误判为空气间隙 0.4 mm。
+- **公差不是事后装饰**：27 项灵敏度、线性最坏/RSS 预测、蒙特卡洛统计、置信区间和工艺风险同屏显示。公差限的默认值是**工程预筛假设**，不是供应商承诺。
+- **有限自动返工**：可行性不通过时，在同一已批准拓扑内重置参数、重新优化、重新评价，最多 3 次；仍不通过就明确提示“请更换设计”，不会悄悄加镜片或把诊断数值包装成交付。
+- **可见、可停、可追溯**：浏览器面板、工具与 CLI/HTTP 共用同一个桥接与磁盘状态；刷新/重启后仍保留选择、轮次、可行性结果与报告。
+
+## 工作流
+
+```text
+用户给指标
+  └─▶ ① 需求与理论：资料检索 + 一阶计算 + 候选与推荐
+            └─▶ 用户选择（optics_choose）
+                     └─▶ ② 建模（optics_build）→ ③ 仿真（optics_evaluate）
+                                  └─▶ 分轮优化（optics_optimize，另存版本）
+                                           └─▶ ④ 可制造性与公差（optics_feasibility）
+                                                   ├─ 通过 → ⑤ optics_report + 原生 ZMX 供 OpticStudio 核对
+                                                   └─ 不通过 → 同一拓扑自动重设/重优化/重评，最多 3 次
+                                                                   └─ 仍不通过 → 状态 needs-redesign：提醒更换设计
+```
+
+面板与工具都覆盖同一条链路。`optics_*` 工具既注册给 DSH Agent，也通过 stdio/HTTP 调用同一个 `lib/bridge.mjs`。
+
+## 主要功能
+
+| 模块 | 已实现内容 |
+|---|---|
+| 规格与理论 | 波长/波段、EFL、F/#、像高、Nyquist、艾里斑/截止频率换算；薄透镜近轴分配；生成并评分候选结构 |
+| 约束建模 | 共轴定焦序列光学；Ge/ZnSe/Si 等材料路线；空气间隔、中心/边缘厚度、总长、半口径与真实光线包络 |
+| 真实仿真 | Optiland 顺序追迹、RMS 点列半径/像元倍数、FFT MTF、主波长子午/弧矢曲线、Nyquist 标记 |
+| 优化 | 仅调已批准结构内半径、中心厚度、空气间隔；每轮另存版本；评价函数带厚度/间隙约束；退化可回退 |
+| 几何硬门 | 全口径局部厚度、相邻镜片按真实矢高求实际最小间隙、过盈位置/半径、边沿斜率；穿模一票否决 |
+| 公差预筛 | 27 项扰动：半径、中心厚、空气/后截距、等效折射率 Δn、元件 X/Y 偏心、绕轴倾斜；灵敏度、RSS、线性最坏、100 次蒙特卡洛、均值/P05/P95、Wilson 95% CI、直方图 |
+| 自动返工 | 最多 3 次同拓扑重设与重优化；每次动作、结果、失败原因写入项目与面板；耗尽后 `needs-redesign` |
+| 结果交付 | `project.json`、`design.opt.json`、轮次版本、Markdown 报告、原生`.zmx`及 `【最新版】`醒目文件名与 `_obsolete` 归档 |
+| 面板 | 需求与理论、候选与选择、建模与优化、可行性分析、报告与记录、Zemax 手工录入；实时进度、折叠日志、错误保护、复制/下载 |
+
+## 安装
+
+详细步骤、profile 配置和排错见 [docs/INSTALL.md](docs/INSTALL.md)。已验证环境为 Windows + DeepSeek Harness 桌面版 + Python 3.11；核心 Optiland 计算本身不依赖 Windows，但面板以 DSH Web 客户端运行，`.zmx` 文件在 Windows 版 Zemax OpticStudio 中核对。
+
+### 1. 准备 Python 环境
+
+需要 64 位 Python 3.11 或更新版本。建议把虚拟环境建在插件包内，启动器会优先使用它：
+
+```powershell
+cd "$env:USERPROFILE\.dsh\plugin-sources\dsh-optics-studio"
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+也可以用环境变量 `DSH_OPTICS_PYTHON` 指向任意已装好 `requirements.txt` 的 Python 可执行文件。
+
+### 2. 安装 Node 运行依赖
+
+插件只有一个运行时 Node 依赖 `@deepseek-ai/schemastery`，由 DSH 的插件链路加载。使用你环境里的 npm/pnpm 安装生产依赖即可：
+
+```powershell
+npm install --omit=dev
+# 或：pnpm install --prod
+```
+
+Node 由 DSH 桌面版随附；启动器会自动寻找 DSH 内置 Node 的运行时，也可用 `DSH_OPTICS_NODE` 指定。
+
+### 3. 装到 DSH profile
+
+把仓库放到 `~/.dsh/plugin-sources/dsh-optics-studio`（或自己的开发目录），在 DSH profile 中链接这个目录并加入 bundle 列表。下面是编写时的桌面 profile 方式；不同 DSH 版本若有自己的本地插件安装入口，以那个入口为准。
+
+`~/.dsh/profiles/desktop/package.json` 的 `dependencies`：
+
+```json
+{
+  "dsh-optics-studio": "link:C:/Users/<you>/.dsh/plugin-sources/dsh-optics-studio"
+}
+```
+
+同一文件的 `dsh.profile.bundles` 数组加入 `"dsh-optics-studio"`。
+
+随后在 `~/.dsh/profiles/desktop/cordis.patch.yml` 中覆盖你需要修改的配置（其余字段使用包内默认）：
+
+```yaml
+- id: optics-studio
+  config:
+    enabled: true
+    workDir: 'C:/Users/<you>/Documents/Zemax/DSH'   # 可省略；默认即此目录
+    opticsDir: ''                                 # OpticStudio 路径；仅界面显示/外部核对用，Optiland 计算不依赖它
+    httpPort: 39031
+    toolCallTimeoutMs: 600000
+```
+
+如果 DSH 没有自动加载包内 [cordis.patch.yml](cordis.patch.yml)，把该文件中的 `insert` 条目按本机实际路径加入 profile 配置即可。修改 profile 后重启 DSH，在左侧应出现 **“光学系统设计”**。新开一个会话时会加载 `optics-studio-design` skill。
+
+> 不需要安装 Zemax 就能使用建模、仿真、优化和公差；打开导出的 `.zmx` 做核对需要本机 OpticStudio。项目不包含或分发任何 Ansys/Zemax 二进制或授权文件。
+
+### 4. 自检
+
+```powershell
+node .\scripts\smoke-test.mjs
+```
+
+脚本会在临时目录和独立端口启动桥接，加载新的 Optiland 引擎并调用 `connect`，不会触碰已有项目。验证通过后启动 DSH，在面板点“连接计算引擎”。
+
+## 使用示例
+
+直接对 Agent 说：
+
+> 新建项目，做一个非制冷长波红外共轴定焦镜头。工作波段 8–12 µm，EFL 50 mm，F/1，探测器 640×480、像元 17 µm，总长 ≤120 mm，镜片中心厚 ≥2 mm、边缘厚 ≥2.5 mm、空气间隔 ≥0.4 mm。请先整理规格、查成熟设计思路、手算一阶并给我候选和推荐；我选之前不要建模。
+
+后续可以说：
+
+- “采用你推荐的三片式，开始建模。”
+- “只调现有半径和间隔，继续优化 5 cycles，不改镜片数、材料和圆锥系数。”
+- “运行可行性分析；如果几何不可行，允许你在同一结构内自动重设和重优化，最多 3 次还不行就提醒我。”
+- “导出原生 ZMX，我要在 OpticStudio 2024 R1 里核对。”
+- “把当前真实结果、公差和未完成项写成报告。”
+
+一个可复现的规格模板见 [examples/request-lwir-50mm-f1.md](examples/request-lwir-50mm-f1.md)。示例仅说明如何描述需求；不附带任何“已通过验收”的镜头处方或实测结果。
+
+## 在 DSH 面板里看什么
+
+打开左侧 **光学系统设计**：
+
+1. **需求与理论**：原始需求、整理后的规格、波长/视场/入瞳、一阶极限与假设。点“计算理论候选”会清空旧选择与旧测量，避免混用版本。
+2. **候选与选择**：每种拓扑的元件数、光焦度分配、成本/能力/主要风险、推荐项；点击选择后才解锁建模。
+3. **建模与优化**：每步建模型号与写入参数、结果总览、指标卡片、MTF 曲线、点列 RMS 矩阵、结构示意、与目标/可制造性的差距、可折叠“大白话解读”。
+4. **可行性分析**：红/绿实体几何硬门、自动返工 R1–R3 记录、最终是否“需更换设计”、良率、公差直方图、最敏感项、全口径与真实间隙表、未覆盖范围。
+5. **报告与记录**：最新报告、操作历史、版本与交付文件位置。
+6. **Zemax 手工录入**：作为备用/教学页，按中文 OpticStudio 2024 R1 界面逐块照抄；主路径仍是直接打开导出的原生 ZMX。
+
+完整截图式说明见 [docs/USER-GUIDE.zh-CN.md](docs/USER-GUIDE.zh-CN.md)。
+
+## 结果怎样保存
+
+默认工作根目录：`~/Documents/Zemax/DSH/`（Windows：`%USERPROFILE%\Documents\Zemax\DSH\`），可用配置 `workDir` 或 `DSH_OPTICS_WORKDIR` 覆盖。**一个项目直接一个同名子目录**，没有额外 `projects/` 层。
+
+```text
+<workDir>/
+├─ README.md                         # 项目总索引（由 Agent 维护：名称、指标、状态）
+└─ lwir-ir-50mm-f1/
+   ├─ project.json                  # 需求、候选、选择、评估、优化、可行性、自动返工
+   ├─ design.opt.json               # 当前 Optiland 数值模型（JSON，可继续计算）
+   ├─ report.md                     # 带来源、理论、实测、公差、限制的报告
+   ├─ versions/round-N.opt.json     # 每轮优化另存版本；自动返工也会新增版本
+   ├─ 【最新版】lwir-ir-50mm-f1_第N轮.zmx   # 唯一醒目的最新 Zemax 交换文件
+   └─ _obsolete/                    # 旧导出与归档，不覆盖用户手动保存版
+```
+
+插件控制状态默认在 `~/.dsh/optics-studio/state/state.json`，可用 `stateDir` 或 `DSH_OPTICS_STATE_DIR` 修改。工程和状态不会写入插件安装目录。`.gitignore` 默认忽略运行产物。
+
+## 能力边界与安全声明
+
+- **不是 Zemax 求解器**：本项目的数值结果是 **Optiland 数值结果**。导出的 `.zmx` 用于 OpticStudio 打开核对，不保证与 Optiland 折射率/材料库/求解设置逐位相同；只有 OpticStudio 自己追迹的数据才能称为 Zemax 结果。
+- **不自动读取 Zemax 手动改动**：你在 OpticStudio 修改并保存 ZMX 后，需要人工/后续扩展把改动对齐回 Optiland。插件之后导出仍以自身数值模型为准。
+- **几何硬门**：全口径局部厚度、相邻镜片按曲面矢高的实际最小间隙、过盈位置；存在穿模或厚度不成立时为“不可行，不能制造/装配/交付”，即使像质/良率数字好看也不改变结论。当前只做共轴旋转对称标准面几何检查。
+- **公差是预筛不是量产承诺**：默认零公差假设为半径/中心厚/空气间隔/后截距 ±0.05 mm、等效折射率 ±0.0005、元件偏心 ±0.05 mm、倾斜 ±0.05°；对称截断正态、无调焦补偿、抽样 100 次。应在实际加工方能力、材料批次和验收条件下复核。
+- **未包含**：热离焦/无热化、调焦环、冷光阑/冷反射、表面不规则度、局部光圈、粗糙度、批次梯度、镀膜均匀性、胶合/隔圈变形、杂散光、非球面/衍射面、自动机械封装设计。报告中必须标为未完成，不得声称已完成。
+- **自动返工**只改变已批准拓扑内的参数并重新优化，最多 3 次；不会自动增删镜片、换材料、拆合胶合、改圆锥系数。未通过时必须提醒用户更换初始结构、材料体系或指标，由用户决定。
+- **不内置光学处方库**：不包含专利文本、论文全文、第三方镜头图纸或 Zemax 安装文件；理论资料由会话中的检索记录引用，公开参考仅用于设计思路与来源可查的初始范围。
+- **数据流**：计算在本机 Optiland 进程完成；网页搜索由 DSH Agent 的检索工具在用户会话中完成。不要把未公开的设计文件粘贴到公开 Issue。详见 [SECURITY.md](SECURITY.md)。
+
+## 开发与测试
+
+```text
+lib/index.js          DSH 插件入口：配置、工具注册、HTTP 控制 API、skill 提示
+lib/bridge.mjs        Node 无外部依赖的有状态桥接（stdio MCP + HTTP + 持久化 + 报告）
+lib/optics-engine.mjs Python 子进程 JSON-lines 中继，自动找 .venv/DSH Node
+lib/optics_server.py  Optiland 引擎：理论输入、建模、评估、优化、公差/自动返工、导出
+lib/theory.mjs        规格规范化、近轴分配与候选、评价、报告模板
+lib/client.js         DSH Web 面板（无构建步骤的浏览器模块）
+skills/...            强制设计流程 skill
+scripts/smoke-test.mjs 隔离烟测（Python 引擎 + 桥接）
+```
+
+```powershell
+node --check .\lib\index.js
+node --check .\lib\bridge.mjs
+.\.venv\Scripts\python.exe -m py_compile .\engine\optics_server.py
+node .\scripts\smoke-test.mjs
+```
+
+提交前不要提交 `.venv`、`node_modules`、`vendor`、用户工程（`.zmx`/`.zos`/`project.json`）或任何授权文件。贡献约定见 [CONTRIBUTING.md](CONTRIBUTING.md)，版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 许可与致谢
+
+本项目代码以 [MIT License](LICENSE) 发布。第三方工具不随仓库打包：Optiland 由其包管理器安装并遵循其自身许可；DeepSeek Harness 及其 `@deepseek-ai/*` 包遵循各自条款；Ansys Zemax OpticStudio 是 Ansys 的商业软件，用户需自行取得授权。仓库中的 `.zmx` 写出逻辑是本项目的纯文本导出器，不包含 Ansys 代码或二进制。
+
+设计流程、术语和默认验收门限面向工程预研，不替代注册光学工程师/加工方的审查。

@@ -1,0 +1,10 @@
+- insert:
+    - id: optics-studio
+      name: dsh-optics-studio
+      config:
+        enabled: true
+        opticsDir: ''
+        workDir: ''
+        stateDir: ''
+        httpPort: 39031
+        toolCallTimeoutMs: 600000

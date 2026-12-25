@@ -1,0 +1,5 @@
+# Validated with CPython 3.11.9, numpy 2.4.6, scipy 1.17.1
+# Optiland pulls its own scientific Python dependencies when installed through pip.
+optiland==0.7.0
+numpy>=2.0
+scipy>=1.11

@@ -1,0 +1,31 @@
+# local environments and dependencies
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+*.so
+*.pyd
+
+# editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# local build / release artifacts
+out/
+dist/
+*.zip
+*.log
+.env
+
+# runtime state and optical project/original files
+plugin-data/
+state.json
+*.opt.json
+*.zos
+*.ZOS
+*.ZDA
+*.zmx
+*.ZMX
