@@ -68,7 +68,7 @@ async function main() {
       const res = await fetch(`${base}/health`)
       return res.ok ? await res.json() : null
     }, 15000, 'bridge /health')
-    if (!health.ok || health.version !== '0.4.0') throw new Error(`unexpected bridge health: ${JSON.stringify(health)}`)
+    if (!health.ok || health.version !== '0.6.0') throw new Error(`unexpected bridge health: ${JSON.stringify(health)}`)
     const initial = await (await fetch(`${base}/state`)).json()
     if (initial.phase !== 'idle' || initial.connected !== false) throw new Error('isolated state was not clean')
     const response = await fetch(`${base}/action`, {

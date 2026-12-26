@@ -11,6 +11,67 @@
     "视场": "±0.8°（示例）",
     "备注": "SYNTHETIC FIXTURE"
   },
+  "requirements": [
+    {
+      "id": "efl",
+      "label": "有效焦距 EFL（示例）",
+      "key": "eflMm",
+      "unit": "mm",
+      "target": 100,
+      "operator": "withinPct",
+      "tolerancePct": 1,
+      "note": "SYNTHETIC，仅界面测试"
+    },
+    {
+      "id": "fno",
+      "label": "相对孔径 F/#（示例）",
+      "key": "fNumber",
+      "target": 2,
+      "operator": "==",
+      "toleranceAbs": 0.05,
+      "note": "SYNTHETIC"
+    },
+    {
+      "id": "rms",
+      "label": "几何 RMS 点列（示例目标 3.0）",
+      "key": "rmsSpotUm",
+      "unit": "µm",
+      "target": 3,
+      "operator": "<=",
+      "note": "SYNTHETIC，故意设为未达标以测试红标"
+    },
+    {
+      "id": "mtf-axis",
+      "label": "MTF@Nyquist 轴上（示例）",
+      "key": "mtfOnAxisNyquist",
+      "target": 0.4,
+      "operator": ">=",
+      "note": "SYNTHETIC"
+    },
+    {
+      "id": "mtf-full",
+      "label": "MTF@Nyquist 全视场（示例）",
+      "key": "mtfFullFieldNyquist",
+      "target": 0.25,
+      "operator": ">=",
+      "note": "SYNTHETIC"
+    },
+    {
+      "id": "band",
+      "label": "工作波段（外部示例）",
+      "target": "3–5 µm（示例）",
+      "operator": "match",
+      "note": "SYNTHETIC; 外部未提供结构化实际值，应未判定"
+    },
+    {
+      "id": "missing",
+      "label": "未提供的外部项目（示例）",
+      "key": "notImplementedMetric",
+      "target": 1,
+      "operator": "<=",
+      "note": "SYNTHETIC; 不应显示通过"
+    }
+  ],
   "capabilities": {
     "reflectiveLayout": true,
     "nativeReflectiveCalculation": false,
@@ -286,13 +347,18 @@
       "eflMm": 100,
       "realFNum": 2,
       "paraxialFNum": 2,
+      "entrancePupilDiameterMm": 50,
+      "halfFieldDeg": 0.8,
+      "halfImageHeightMm": 0.7,
       "totalLengthMm": 140,
-      "bflMm": 9
+      "bflMm": 9,
+      "obscurationRatio": 0.32
     },
     "rmsSpotUm": 3.42,
     "isSynthetic": true,
     "notes": "演示数字，不是光线追迹或 Zemax 实测；不得用于设计判断。",
     "mtf": {
+      "nyquistCyclesMm": 1,
       "series": [
         {
           "label": "示例 轴上",
@@ -304,13 +370,14 @@
             1
           ],
           "y": [
-            0.72,
-            0.6044,
-            0.5074,
-            0.4259,
-            0.3575
+            0.95,
+            0.7975,
+            0.6695,
+            0.562,
+            0.4718
           ],
-          "atNyquist": 0.3575
+          "atNyquist": 0.4718,
+          "fieldDeg": 0
         },
         {
           "label": "示例 轴外",
@@ -322,13 +389,14 @@
             1
           ],
           "y": [
-            0.58,
-            0.4869,
-            0.4087,
-            0.3431,
-            0.288
+            0.9,
+            0.7555,
+            0.6342,
+            0.5324,
+            0.4469
           ],
-          "atNyquist": 0.288
+          "atNyquist": 0.4469,
+          "fieldDeg": 0.8
         }
       ]
     },
@@ -344,9 +412,461 @@
           "rmsSpotUm": 3.7,
           "label": "示例轴外"
         }
+      ],
+      "scatter": [
+        {
+          "label": "示例 轴上 · λ 4 µm",
+          "fieldDeg": 0,
+          "wavelengthUm": 4,
+          "rmsUm": 3.1,
+          "points": [
+            {
+              "xUm": 3.1,
+              "yUm": 0
+            },
+            {
+              "xUm": 2.818,
+              "yUm": 1.084
+            },
+            {
+              "xUm": 2.023,
+              "yUm": 1.97
+            },
+            {
+              "xUm": 0.859,
+              "yUm": 2.498
+            },
+            {
+              "xUm": -0.461,
+              "yUm": 2.571
+            },
+            {
+              "xUm": -1.697,
+              "yUm": 2.176
+            },
+            {
+              "xUm": -2.624,
+              "yUm": 1.385
+            },
+            {
+              "xUm": -3.073,
+              "yUm": 0.341
+            },
+            {
+              "xUm": -2.963,
+              "yUm": -0.764
+            },
+            {
+              "xUm": -2.313,
+              "yUm": -1.731
+            },
+            {
+              "xUm": -1.242,
+              "yUm": -2.382
+            },
+            {
+              "xUm": 0.055,
+              "yUm": -2.6
+            },
+            {
+              "xUm": 1.342,
+              "yUm": -2.344
+            },
+            {
+              "xUm": 2.385,
+              "yUm": -1.661
+            },
+            {
+              "xUm": 2.993,
+              "yUm": -0.676
+            },
+            {
+              "xUm": 3.057,
+              "yUm": 0.432
+            },
+            {
+              "xUm": 2.564,
+              "yUm": 1.461
+            },
+            {
+              "xUm": 1.604,
+              "yUm": 2.225
+            },
+            {
+              "xUm": 0.353,
+              "yUm": 2.583
+            },
+            {
+              "xUm": -0.963,
+              "yUm": 2.471
+            },
+            {
+              "xUm": -2.104,
+              "yUm": 1.909
+            },
+            {
+              "xUm": -2.862,
+              "yUm": 1
+            },
+            {
+              "xUm": -3.098,
+              "yUm": -0.092
+            },
+            {
+              "xUm": -2.771,
+              "yUm": -1.166
+            },
+            {
+              "xUm": -1.939,
+              "yUm": -2.029
+            },
+            {
+              "xUm": -0.754,
+              "yUm": -2.522
+            },
+            {
+              "xUm": 0.568,
+              "yUm": -2.556
+            },
+            {
+              "xUm": 1.787,
+              "yUm": -2.124
+            },
+            {
+              "xUm": 2.68,
+              "yUm": -1.306
+            },
+            {
+              "xUm": 3.086,
+              "yUm": -0.25
+            },
+            {
+              "xUm": 2.929,
+              "yUm": 0.851
+            },
+            {
+              "xUm": 2.239,
+              "yUm": 1.798
+            },
+            {
+              "xUm": 1.142,
+              "yUm": 2.417
+            },
+            {
+              "xUm": -0.164,
+              "yUm": 2.596
+            },
+            {
+              "xUm": -1.439,
+              "yUm": 2.303
+            },
+            {
+              "xUm": -2.453,
+              "yUm": 1.59
+            },
+            {
+              "xUm": -3.02,
+              "yUm": 0.588
+            },
+            {
+              "xUm": -3.037,
+              "yUm": -0.522
+            },
+            {
+              "xUm": -2.501,
+              "yUm": -1.536
+            },
+            {
+              "xUm": -1.51,
+              "yUm": -2.271
+            },
+            {
+              "xUm": -0.244,
+              "yUm": -2.592
+            },
+            {
+              "xUm": 1.067,
+              "yUm": -2.441
+            },
+            {
+              "xUm": 2.183,
+              "yUm": -1.846
+            },
+            {
+              "xUm": 2.902,
+              "yUm": -0.915
+            },
+            {
+              "xUm": 3.092,
+              "yUm": 0.183
+            },
+            {
+              "xUm": 2.72,
+              "yUm": 1.248
+            },
+            {
+              "xUm": 1.852,
+              "yUm": 2.085
+            },
+            {
+              "xUm": 0.647,
+              "yUm": 2.543
+            }
+          ]
+        },
+        {
+          "label": "示例 轴外 · λ 4 µm",
+          "fieldDeg": 0.8,
+          "wavelengthUm": 4,
+          "rmsUm": 3.7,
+          "points": [
+            {
+              "xUm": 3.408,
+              "yUm": 1.129
+            },
+            {
+              "xUm": 2.656,
+              "yUm": 2.019
+            },
+            {
+              "xUm": 1.545,
+              "yUm": 2.635
+            },
+            {
+              "xUm": 0.225,
+              "yUm": 2.895
+            },
+            {
+              "xUm": -1.126,
+              "yUm": 2.762
+            },
+            {
+              "xUm": -2.324,
+              "yUm": 2.256
+            },
+            {
+              "xUm": -3.208,
+              "yUm": 1.445
+            },
+            {
+              "xUm": -3.658,
+              "yUm": 0.438
+            },
+            {
+              "xUm": -3.612,
+              "yUm": -0.628
+            },
+            {
+              "xUm": -3.078,
+              "yUm": -1.61
+            },
+            {
+              "xUm": -2.127,
+              "yUm": -2.373
+            },
+            {
+              "xUm": -0.888,
+              "yUm": -2.815
+            },
+            {
+              "xUm": 0.471,
+              "yUm": -2.876
+            },
+            {
+              "xUm": 1.766,
+              "yUm": -2.548
+            },
+            {
+              "xUm": 2.822,
+              "yUm": -1.875
+            },
+            {
+              "xUm": 3.497,
+              "yUm": -0.948
+            },
+            {
+              "xUm": 3.697,
+              "yUm": 0.107
+            },
+            {
+              "xUm": 3.398,
+              "yUm": 1.147
+            },
+            {
+              "xUm": 2.639,
+              "yUm": 2.033
+            },
+            {
+              "xUm": 1.522,
+              "yUm": 2.643
+            },
+            {
+              "xUm": 0.2,
+              "yUm": 2.896
+            },
+            {
+              "xUm": -1.15,
+              "yUm": 2.756
+            },
+            {
+              "xUm": -2.344,
+              "yUm": 2.244
+            },
+            {
+              "xUm": -3.22,
+              "yUm": 1.428
+            },
+            {
+              "xUm": -3.661,
+              "yUm": 0.418
+            },
+            {
+              "xUm": -3.607,
+              "yUm": -0.648
+            },
+            {
+              "xUm": -3.064,
+              "yUm": -1.626
+            },
+            {
+              "xUm": -2.106,
+              "yUm": -2.384
+            },
+            {
+              "xUm": -0.864,
+              "yUm": -2.82
+            },
+            {
+              "xUm": 0.496,
+              "yUm": -2.874
+            },
+            {
+              "xUm": 1.788,
+              "yUm": -2.539
+            },
+            {
+              "xUm": 2.839,
+              "yUm": -1.86
+            },
+            {
+              "xUm": 3.505,
+              "yUm": -0.93
+            },
+            {
+              "xUm": 3.696,
+              "yUm": 0.126
+            },
+            {
+              "xUm": 3.388,
+              "yUm": 1.166
+            },
+            {
+              "xUm": 2.621,
+              "yUm": 2.047
+            },
+            {
+              "xUm": 1.499,
+              "yUm": 2.651
+            },
+            {
+              "xUm": 0.174,
+              "yUm": 2.897
+            },
+            {
+              "xUm": -1.174,
+              "yUm": 2.75
+            },
+            {
+              "xUm": -2.363,
+              "yUm": 2.231
+            },
+            {
+              "xUm": -3.233,
+              "yUm": 1.411
+            },
+            {
+              "xUm": -3.665,
+              "yUm": 0.399
+            },
+            {
+              "xUm": -3.601,
+              "yUm": -0.667
+            },
+            {
+              "xUm": -3.049,
+              "yUm": -1.642
+            },
+            {
+              "xUm": -2.085,
+              "yUm": -2.396
+            },
+            {
+              "xUm": -0.839,
+              "yUm": -2.824
+            },
+            {
+              "xUm": 0.521,
+              "yUm": -2.871
+            },
+            {
+              "xUm": 1.81,
+              "yUm": -2.529
+            }
+          ]
+        }
       ]
     }
   },
+  "rounds": [
+    {
+      "n": 1,
+      "status": "passed",
+      "conclusion": "示例：该轮在假设目标内（非实算）",
+      "variableSummary": "示例变量：中心厚度 +0.10 mm",
+      "before": {
+        "rmsSpotUm": 4.2,
+        "mtfOnAxisNyquist": 0.42
+      },
+      "after": {
+        "rmsSpotUm": 3.8,
+        "mtfOnAxisNyquist": 0.46
+      }
+    },
+    {
+      "n": 2,
+      "status": "failed",
+      "converged": false,
+      "conclusion": "示例：未收敛 / 未达标（非实算）",
+      "variableSummary": {
+        "第 3 面半径": "×1.01",
+        "空气间隔": "+0.20 mm"
+      },
+      "before": {
+        "rmsSpotUm": 3.8,
+        "mtfOnAxisNyquist": 0.46
+      },
+      "after": {
+        "rmsSpotUm": 4.1,
+        "mtfOnAxisNyquist": 0.4
+      }
+    },
+    {
+      "n": 3,
+      "status": "failed",
+      "converged": true,
+      "constraintRejected": true,
+      "conclusion": "示例：几何约束否决（非实算）",
+      "variableSummary": "示例变量：镜间距 +1.50 mm",
+      "before": {
+        "rmsSpotUm": 3.8,
+        "mtfOnAxisNyquist": 0.46
+      },
+      "after": {
+        "rmsSpotUm": 3.1,
+        "mtfOnAxisNyquist": 0.5
+      }
+    }
+  ],
   "feasibility": {
     "status": "demo-only",
     "verdict": "SYNTHETIC FIXTURE / 非实算",

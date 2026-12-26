@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdi
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { validateReflectiveImport, validateReflectiveZmxText, isReflective, reflectivePhase } from '../lib/reflective.mjs'
+import { validateReflectiveImport, validateReflectiveZmxText, isReflective, reflectivePhase, reflectiveAsphereTerms, reflectiveSagValue, reflectiveConicDomainMaxRadiusMm } from '../lib/reflective.mjs'
 import { demoProject } from './reflective-test-fixture.mjs'
 
 const BRIDGE = resolve(fileURLToPath(new URL('../lib/bridge.mjs', import.meta.url)))
@@ -19,11 +19,21 @@ test('reflective contract: validate, fail closed on bad structure or fake proof'
   assert.equal(project.reflective.surfaces.length, 6)
   assert.equal(project.reflective.surfaces.filter((s) => s.isReflective).length, 2)
   assert.equal(project.reflective.surfaces.find((s) => s.index === 4).conic, -0.5)
+  assert.equal(project.requirements.length, 7)
+  assert.equal(project.requirements.find((r) => r.id === 'band').note.includes('SYNTHETIC'), true)
+  assert.equal(project.measurements.spot.scatter.length, 2)
+  assert.equal(project.measurements.spot.scatter[0].points.length, 48)
+  assert.equal(project.rounds.length, 3)
   assert.equal(isReflective(project), true)
   assert.equal(reflectivePhase(project), 'reflective')
   const badCases = [
     ['unknown surface type', (x) => { x.reflective.surfaces[2].surfaceType = 'oddAsphere' }],
-    ['negative conic limit', (x) => { x.reflective.surfaces[3].conic = -1 }],
+    ['conic surface exceeds real-radial domain', (x) => { x.reflective.surfaces[3].conic = 15; x.reflective.surfaces[3].aperture.outerDiameterMm = 90 }],
+    ['asphere on non-even surface', (x) => { x.reflective.surfaces[2].asphere = [{ order: 4, coefficient: 1e-8 }] }],
+    ['duplicate asphere order', (x) => { x.reflective.surfaces[1].asphere.push({ order: 4, coefficient: 2e-8 }) }],
+    ['empty segment ray', (x) => { x.reflective.sampleRays = [{ label: 'empty segments', segments: [] }] }],
+    ['non-finite spot scatter', (x) => { x.measurements.spot.scatter[0].points[2].xUm = NaN }],
+    ['duplicate requirement id', (x) => { x.requirements[1].id = x.requirements[0].id }],
     ['empty asphere', (x) => { x.reflective.surfaces[1].asphere = [] }],
     ['no material on refractor', (x) => { delete x.reflective.surfaces[1].material }],
     ['missing aperture on real surface', (x) => { delete x.reflective.surfaces[2].aperture }],
@@ -40,6 +50,40 @@ test('reflective contract: validate, fail closed on bad structure or fake proof'
     mutate(x)
     assert.throws(() => validateReflectiveImport(x), Error, name)
   }
+})
+
+test('reflective contract: signed conic sag, extended negative conic domain and even-asphere terms', () => {
+  // Signed R must keep the sign of sag; standard conic formula at y.
+  const y = 10, R = -160, K = -0.92
+  const expected = (y * y / R) / (1 + Math.sqrt(1 - (1 + K) * (y / R) ** 2))
+  assert.ok(Math.abs(reflectiveSagValue(R, y, K) - expected) < 1e-12)
+  assert.ok(reflectiveSagValue(R, y, K) < 0)
+  // K=-1 (paraboloid/parabolic Cassegrain mirror) has a finite sag at every radius.
+  const parabolic = (y * y / R) / (1 + Math.sqrt(1 - (1 + (-1)) * (y / R) ** 2))
+  assert.ok(Math.abs(reflectiveSagValue(R, y, -1) - parabolic) < 1e-12)
+  assert.equal(reflectiveConicDomainMaxRadiusMm(R, -1), Infinity)
+  // Hyperboloids (1+K<0) have a real sag for every finite height.
+  assert.equal(reflectiveConicDomainMaxRadiusMm(R, -7.111), Infinity)
+  assert.ok(Number.isFinite(reflectiveSagValue(R, 1000, -7.111)))
+  // Oblate ellipsoid K>0 has a finite real-radial domain R/sqrt(1+K).
+  const kOblate = 3
+  const maxR = reflectiveConicDomainMaxRadiusMm(R, kOblate)
+  assert.ok(Math.abs(maxR - Math.abs(R) / Math.sqrt(1 + kOblate)) < 1e-10)
+  assert.ok(Number.isFinite(reflectiveSagValue(R, maxR - 0.01, kOblate)))
+  assert.equal(reflectiveSagValue(R, maxR + 0.01, kOblate), null)
+  assert.throws(() => validateReflectiveImport((() => { const x = demoProject('unit-oblate-domain'); x.reflective.surfaces[3].conic = kOblate; x.reflective.surfaces[3].aperture.outerDiameterMm = 2 * maxR + 2; return x })()), /定义域|根号/)
+  // Prolate ellipse K=-0.5 is valid and has the same signed convention.
+  assert.ok(Number.isFinite(reflectiveSagValue(45, 10, -0.5)))
+  // Even asphere terms: numeric list maps to A4,A6,...; object list preserves all orders.
+  assert.deepEqual(reflectiveAsphereTerms([1e-8, -2e-12]).map((a) => [a.order, a.coefficient]), [[4, 1e-8], [6, -2e-12]])
+  const sagTerms = reflectiveSagValue(-160, 10, -0.92, [{ order: 4, coefficient: 1e-8 }, { order: 8, coefficient: -3e-18 }, { order: 10, coefficient: 2e-22 }])
+  assert.ok(sagTerms !== expected, 'aspheric terms must change the sag')
+  assert.ok(Math.abs(reflectiveSagValue(null, 10, 0, [{ order: 8, coefficient: -3e-18 }, { order: 10, coefficient: 2e-22 }]) - (-3e-18 * 10 ** 8 + 2e-22 * 10 ** 10)) < 1e-12)
+  // Existing fixture validates a K=-1 surface without error.
+  const kMinusOne = demoProject('unit-kminus1')
+  kMinusOne.reflective.surfaces[3].conic = -1
+  const { project } = validateReflectiveImport(kMinusOne)
+  assert.equal(project.reflective.surfaces[3].conic, -1)
 })
 
 test('reflective contract: real bridge isolation, durable report, pristine ZMX export and restart', async (t) => {
@@ -73,7 +117,7 @@ test('reflective contract: real bridge isolation, durable report, pristine ZMX e
 
   // Reflective import/report/export must not require the legacy Python engine.
   let h = await (await fetch(`http://127.0.0.1:${port}/health`)).json()
-  assert.equal(h.ok, true); assert.equal(h.version, '0.4.0')
+  assert.equal(h.ok, true); assert.equal(h.version, '0.6.0')
 
   // A pre-existing refractive project with the same directory/slug must not be overwritten.
   mkdirSync(join(work, 'legacy-demo'), { recursive: true })
@@ -96,6 +140,9 @@ test('reflective contract: real bridge isolation, durable report, pristine ZMX e
   const report = readFileSync(join(dir, 'report.md'), 'utf8')
   assert.match(report, /反射\/折反光学设计报告/)
   assert.match(report, /EXT-ONLY-SUPPLEMENT 42/)
+  assert.match(report, /规格对照|目标与实际/)
+  assert.match(report, /未收敛|被约束否决/)
+  assert.match(report, /公差假设|敏感公差|未覆盖/)
   assert.doesNotMatch(report, /1\. 设计需求与整理后的规格/)
   assert.match(imported.json.state.project.reportMarkdown, /EXT-ONLY-SUPPLEMENT 42/)
   assert.equal(imported.json.project.reportPath, join(dir, 'report.md'))
@@ -120,8 +167,9 @@ test('reflective contract: real bridge isolation, durable report, pristine ZMX e
   // export archives the previous latest file rather than leaving two "latest".
   const exported = await post({ action: 'export-zmx', zmxText: demo.zmxText })
   assert.equal(exported.ok, true, exported.text)
-  const latest = join(dir, '【最新版】demo-catadioptric_第1轮.zmx')
-  assert.equal(exported.json.filename, '【最新版】demo-catadioptric_第1轮.zmx')
+  // The sync carries three rounds of history; latest round wins the hand-off name.
+  const latest = join(dir, '【最新版】demo-catadioptric_第3轮.zmx')
+  assert.equal(exported.json.filename, '【最新版】demo-catadioptric_第3轮.zmx')
   assert.equal(exported.json.path, latest)
   assert.equal(existsSync(latest), true)
   let bytes = readFileSync(latest)

@@ -2,12 +2,12 @@
 
 把“提指标 → 查资料、算理论 → 给候选并等用户选 → 建模 → 仿真实测 → 分轮优化 → 可制造性/公差预筛 → 自动返工 → ZMX 核对 → 报告”串成一个可追溯工作流的 DeepSeek Harness（DSH）插件 + Skill。
 
-> **English summary.** `dsh-optics-studio` is a DeepSeek Harness plugin and skill for coaxial optical-system design. For refractive systems it searches documented starting-point ideas, computes first-order feasibility, asks the user to choose a candidate, then builds and optimizes a real sequential ray-tracing model with [Optiland](https://github.com/HarrisonKramer/optiland), performs solid-geometry and tolerance checks, and stops after three failed automatic redesign passes. Version 0.4 adds a **dedicated reflective / catadioptric workbench** that validates and displays real results produced by a specialist reflective solver through a strict import contract, with its own layout, feasibility, report and latest-version `.zmx` archive. It never sends a reflective prescription through the legacy refractive engine. **All Optiland numerical results are Optiland results, not Zemax measurements; external-solver results retain the provenance declared in their import.** The UI is currently Chinese.
+> **English summary.** `dsh-optics-studio` is a DeepSeek Harness plugin and skill for coaxial optical-system design. For refractive systems it searches documented starting-point ideas, computes first-order feasibility, asks the user to choose a candidate, then builds and optimizes a real sequential ray-tracing model with [Optiland](https://github.com/HarrisonKramer/optiland), performs solid-geometry and tolerance checks, and stops after three failed automatic redesign passes. Version 0.4 added a **dedicated reflective / catadioptric workbench** that validates and displays real results produced by a specialist reflective solver through a strict import contract, with its own layout, feasibility, report and latest-version `.zmx` archive. It never sends a reflective prescription through the legacy refractive engine. Version 0.5 extends that workbench with full conic/even-asphere sag geometry, segment rays with propagation arrows, structured requirement/actual/verdict tables, full optimization-round history, spot scatter diagrams, and hard-gated tolerance summaries (linear worst/RSS, Monte Carlo, compensation declaration). Version 0.6 adds **in-panel project loading**: a native “选择工程文件夹…” button opens any valid DSH project directly from disk, saved/known projects appear as clickable chips, and a dedicated reflective button opens the reflective workbench straight on its optimization rounds. **All Optiland numerical results are Optiland results, not Zemax measurements; external-solver results retain the provenance declared in their import.** The UI is currently Chinese.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)
 ![DSH](https://img.shields.io/badge/DeepSeek%20Harness-plugin-4B6BFB)
-![Version](https://img.shields.io/badge/version-0.4.0-success)
+![Version](https://img.shields.io/badge/version-0.6.0-success)
 
 ## 它解决什么问题
 
@@ -50,9 +50,17 @@
 | 公差预筛 | 27 项扰动：半径、中心厚、空气/后截距、等效折射率 Δn、元件 X/Y 偏心、绕轴倾斜；灵敏度、RSS、线性最坏、100 次蒙特卡洛、均值/P05/P95、Wilson 95% CI、直方图 |
 | 自动返工 | 最多 3 次同拓扑重设与重优化；每次动作、结果、失败原因写入项目与面板；耗尽后 `needs-redesign` |
 | 结果交付 | `project.json`、`design.opt.json`、轮次版本、Markdown 报告、原生`.zmx`及 `【最新版】`醒目文件名与 `_obsolete` 归档 |
-| 面板 | 需求与理论、候选与选择、建模与优化、可行性分析、报告与记录、Zemax 手工录入；实时进度、折叠日志、错误保护、复制/下载 |
+| 面板 | 需求与理论、候选与选择、建模与优化、可行性分析、报告与记录、Zemax 手工录入；实时进度、折叠日志、错误保护、复制/下载；**面板内“选择工程文件夹…”直接载入任意有效工程**、已知工程快捷入口、紫色“反射 / 折反工作台”一键入口直达优化轮次 |
+| 反射/折反接入 | 独立 `profile:"reflective"`；外部真实求解结果校验/持久化；K 覆盖抛物面、双曲面与椭球面；偶次非球面全系数真实矢高；多格式采样光线与方向箭头；规格对照、轮次、散点、公差硬门、报告、受控 ZMX 归档 |
 
-## 0.4.0 新增：反射 / 折反专用工作台
+## 0.6.0 新增：面板内直接选择工程与反射工作台入口
+
+- **手动选择文件夹**：面板顶部提供“选择工程文件夹…”按钮，调用 DSH 原生目录选择器；选中含有效 `project.json` 的任意目录后，桥接校验 profile、slug、标题和 JSON 大小，迁移其中记录的旧路径，直接载入该项目并把结果和操作写入历史。无需再让 Agent 先执行命令打开工程；取消选择不会改变当前项目，错误目录会被拒绝并显示原因。
+- **项目入口与持久化**：面板合并显示 DSH 根目录内工程和手动加入的外部工程，以“折射 ◎ / 反射 ◇”快捷按钮一键切换；外部目录记录在 `state.externalProjects`，重启插件后仍保留，缺失目录自动清理，活动项目从磁盘重新载入。
+- **反射 / 折反专用按钮**：面板提供醒目的紫色“反射 / 折反工作台 · 看优化过程”入口；点击后若存在反射工程，直接打开最新（或匹配的）反射项目并定位到“优化轮次”，看到每一轮的变量、RMS/MTF 变化、约束/验收结论。没有反射工程时明确提示，不会切走当前工程。
+- **安全性边界**：反射入口只选择 `profile:"reflective"` 工程，仍走专用结果视图，不调用旧 Optiland 折射引擎；未知 profile、损坏 JSON、缺失工程或未知 slug 均拒绝。新增后端集成测试与前端状态化渲染测试。
+
+## 0.4.0–0.5.0：反射 / 折反专用工作台
 
 专项任务（例如折反式红外物镜）使用独立的 `profile: "reflective"` 流程，**不改用旧透射 Optiland 引擎硬算**：
 
@@ -65,9 +73,11 @@
 ```
 
 - **严格接入而不是假计算**：`reflective.schemaVersion=1`；反射面/折射面/空气必须自洽；奇次非球面、Zernike、自由曲面等未支持面型明确拒绝，不降阶冒充。`sampleRays` 是外部脚本提供的二维采样折线，只用于画布局；插件不根据采样线声称完成追迹。
-- **专用面板**：反射项目不会出现旧 Optiland 连接状态、折射需求表单或优化/公差按钮；同轴布局按 `R/k` 真实矢高画反射面弧、中心孔、透镜体及采样光线；离轴/折叠布局明确不画伪同轴图。可行性 `invalid/fail` 或阻塞项显示红色警示；未同步的可行性/指标不显示为通过。
+- **0.5.0 完整几何与光线表达**：圆锥面接受有限 `K`（含抛物面 `K=−1` 和双曲面 `K<−1`），按带符号半径计算标准二次曲面矢高；当 `1+K>0` 时有效口径不得超出实定义域，越界直接报错。`evenAsphere` 使用全部已提交偶次项 `A4…`（或无上限的 4 起偶数阶）参与反射面、折射面、镜体填充和面标签矢高，不再只画基础二次面。`points/path/segments` 均可绘制，采样折线带传播方向箭头，仍明确标为外部采样、非插件追迹。
+- **0.5.0 课设结果视图**：反射专用面板只显示四页（结果总览、布局与结构、可行性/公差、ZMX与报告）；增加中文“目标—实算—偏差/余量—判定”规格对照、入瞳/半视场/半像高/遮挡比等完整卡、每轮变量/关键指标变化/结论的优化历史、逐视场/波长点列散点图；未提供散点时不补造点。公差仅在实体几何明确通过后展示结论，包含最坏/RSS线性预测、蒙特卡洛统计与失败数、补偿器/重调焦声明；灵敏度按 |ΔRMS| 排序，缺失数据不当成 0 或通过。
+- **专用面板**：反射项目不会出现旧 Optiland 连接状态、折射需求表单或优化/公差按钮；同轴布局按真实矢高画反射面弧、中心孔、透镜体及采样光线；离轴/折叠布局明确不画伪同轴图。可行性 `invalid/fail` 或阻塞项显示红色警示；未同步的可行性/指标不显示为通过。
 - **旧链路隔离**：反射项目下旧 `build/evaluate/optimize/feasibility` 被桥接拒绝；不同 profile 不会互相覆盖同名项目；`optics_report` 走反射专用报告模板，外部脚本报告仅作为补充附录。
-- **受控 ZMX 命名归档**：只接受外部专用脚本提交的正文，至少校验 `VERS/SURF/TYPE`、镜面数量、非球面标记；文件名统一为 **`【最新版】<slug>_第N轮.zmx`**（无轮次 `_基线版`）。上一份同名导出自动移入 `_obsolete`，不删除旧字节；UTF-16LE BOM 原样写盘。它用于 OpticStudio 打开核对，不是 Zemax 实测或验收。
+- **受控 ZMX 命名归档**：只接受外部专用脚本提交的正文，至少校验 `VERS/SURF/TYPE`、镜面数量、非球面标记；文件名统一为 **`【最新版】<slug>_第N轮.zmx`**（无轮次 `_基线版`），轮次取 `rounds` 最大轮次、`reflective.round`、导出轮次与已有文件中的最大者。上一份同名导出自动移入 `_obsolete`，不删除旧字节；UTF-16LE BOM 原样写盘。它用于 OpticStudio 打开核对，不是 Zemax 实测或验收；格式检查不等于逐面结构与外部模型等价性验证。
 - **完整契约**：[docs/REFLECTIVE-CONTRACT.md](docs/REFLECTIVE-CONTRACT.md)。合成样例：[examples/reflective-demo.json](examples/reflective-demo.json)（标注 DEMO，不是设计交付）。
 
 反射求解需要由实际安装的专用求解器/脚本完成；插件提供接口、校验、持久化、面板、报告与文件归档，**不附带或伪装任何反射求解器，也不为未提交的外部数值背书**。
@@ -161,7 +171,7 @@ node .\scripts\smoke-test.mjs
 1. **需求与理论**：原始需求、整理后的规格、波长/视场/入瞳、一阶极限与假设。点“计算理论候选”会清空旧选择与旧测量，避免混用版本。
 2. **候选与选择**：每种拓扑的元件数、光焦度分配、成本/能力/主要风险、推荐项；点击选择后才解锁建模。
 3. **建模与优化**：每步建模型号与写入参数、结果总览、指标卡片、MTF 曲线、点列 RMS 矩阵、结构示意、与目标/可制造性的差距、可折叠“大白话解读”。
-4. **可行性分析**：红/绿实体几何硬门、自动返工 R1–R3 记录、最终是否“需更换设计”、良率、公差直方图、最敏感项、全口径与真实间隙表、未覆盖范围。
+4. **可行性分析**：红/绿实体几何硬门、自动返工 R1–R3 记录、最终是否“需更换设计”、良率、公差直方图、最敏感项、全口径与真实间隙表、未覆盖范围。反射项目此页只整理外部专用脚本数据：硬门通过后才展示公差统计；含最坏/RSS、假设与补偿器声明，缺项明确标未同步。
 5. **报告与记录**：最新报告、操作历史、版本与交付文件位置。
 6. **Zemax 手工录入**：作为备用/教学页，按中文 OpticStudio 2024 R1 界面逐块照抄；主路径仍是直接打开导出的原生 ZMX。
 
@@ -188,7 +198,7 @@ node .\scripts\smoke-test.mjs
 ## 能力边界与安全声明
 
 - **不是 Zemax 求解器**：本项目的数值结果是 **Optiland 数值结果**。导出的 `.zmx` 用于 OpticStudio 打开核对，不保证与 Optiland 折射率/材料库/求解设置逐位相同；只有 OpticStudio 自己追迹的数据才能称为 Zemax 结果。
-- **反射 / 折反 profile 的边界**：0.4.0 的反射流程仅接入并校验**外部专用求解器**提交的真实结果；插件不把反射系统交给旧透射 Optiland 引擎，不补造 MTF、点列、公差或可行性。外部 ZMX 经结构与标记检查后归档，但面型等价性、坐标断点、优化变量及 OpticStudio 追迹需由专用脚本和用户核对。样例数据是合成契约样例，绝不能当设计交付。
+- **反射 / 折反 profile 的边界**：0.5.0 的反射流程仅接入并校验**外部专用求解器**提交的真实结果；插件不把反射系统交给旧透射 Optiland 引擎，不补造 MTF、点列、公差或可行性。0.5.0 实现了同轴二维子午截面内的完整二次曲面/偶次非球面矢高、多格式采样线与方向箭头；离轴/折叠/倾斜偏心真实变换、自由曲面、原生反射 ZMX 生成与逐面结构回读仍不在本版范围。外部 ZMX 经格式与标记检查后归档，但面型等价性、坐标断点、优化变量及 OpticStudio 追迹需由专用脚本和用户核对。样例数据是合成契约样例，绝不能当设计交付。
 - **不自动读取 Zemax 手动改动**：你在 OpticStudio 修改并保存 ZMX 后，需要人工/后续扩展把改动对齐回 Optiland。插件之后导出仍以自身数值模型为准。
 - **几何硬门**：全口径局部厚度、相邻镜片按曲面矢高的实际最小间隙、过盈位置；存在穿模或厚度不成立时为“不可行，不能制造/装配/交付”，即使像质/良率数字好看也不改变结论。当前只做共轴旋转对称标准面几何检查。
 - **公差是预筛不是量产承诺**：默认零公差假设为半径/中心厚/空气间隔/后截距 ±0.05 mm、等效折射率 ±0.0005、元件偏心 ±0.05 mm、倾斜 ±0.05°；对称截断正态、无调焦补偿、抽样 100 次。应在实际加工方能力、材料批次和验收条件下复核。
@@ -208,8 +218,8 @@ lib/theory.mjs        规格规范化、近轴分配与候选、评价、报告�
 lib/client.js         DSH Web 面板（无构建步骤的浏览器模块）
 lib/reflective.mjs    反射/折反结果校验、专用报告与外部 ZMX 校验/归档
 skills/...            折射与折反各自边界的强制流程 skill
-docs/REFLECTIVE-CONTRACT.md 反射接入 schema 与工具/面板/ZMX 契约
-tests/reflective-*.test.mjs 反射后端与前端契约测试（隔离、合成样例）
+docs/REFLECTIVE-CONTRACT.md 反射接入 schema（含 0.5.0 矢高、光线、规格、轮次、点列、公差字段）与工具/面板/ZMX 契约
+tests/reflective-*.test.mjs 反射后端与前端契约测试（抛物面/双曲面/非球面真实矢高、segments/箭头、规格/轮次/散点/受控公差、隔离与合成样例）
 scripts/smoke-test.mjs 隔离烟测（Python 引擎 + 桥接）
 ```
 
