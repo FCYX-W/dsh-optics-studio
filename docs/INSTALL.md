@@ -5,7 +5,7 @@
 | 项 | 要求 |
 |---|---|
 | 系统 | Windows 10/11 用于 DSH 桌面版和 OpticStudio 核对；Optiland 核心计算不依赖 Windows |
-| DSH | DeepSeek Harness 桌面版，插件 API 与此仓库 `0.3.0` 开发时版本兼容 |
+| DSH | DeepSeek Harness 桌面版，插件 API 与此仓库 `0.4.0` 开发时版本兼容 |
 | Python | 64 位 CPython 3.11 或更新（本次验证 3.11.9），独立 `.venv` 推荐 |
 | Node | 由 DSH 桌面版提供（本次验证 v24.21.0）；自检脚本可直接用 `node` |
 | 可选 | Ansys Zemax OpticStudio 2024 R1，只用于打开导出的 `.zmx` 人工/后续核对 |
@@ -97,7 +97,7 @@ node .\scripts\smoke-test.mjs
 脚本使用系统临时目录和一个空闲的本地端口，因此不会写入你的真实工程；成功时输出类似：
 
 ```json
-{"ok":true,"engine":"Optiland 0.7","mode":"Optiland 0.7 (local numerical engine, not Zemax ZOS-API)","bridgeVersion":"0.3.0","connected":true,"isolated":true}
+{"ok":true,"engine":"Optiland 0.7","mode":"Optiland 0.7 (local numerical engine, not Zemax ZOS-API)","bridgeVersion":"0.4.0","connected":true,"isolated":true}
 ```
 
 若失败，先看错误是 Python/Optiland 导入还是端口占用；不要把 `out/`、`.venv` 或用户数据目录提进仓库。

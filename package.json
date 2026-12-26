@@ -1,6 +1,6 @@
 {
   "name": "dsh-optics-studio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Portable optical system design workbench for DeepSeek Harness: searchable theory, real Optiland ray tracing, tolerance and manufacturability analysis, and optional OpticStudio ZMX export.",
   "type": "module",
   "main": "./lib/index.js",

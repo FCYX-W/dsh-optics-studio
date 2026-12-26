@@ -2,6 +2,21 @@
 
 本项目遵循语义化版本的主次编号。以下记录面向发布包，不包含作者本机路径或个人工程数据。
 
+## [0.4.0] — 2026-12-26
+
+### Added
+
+- 反射 / 折反光学（all-reflective / catadioptric / folded-refractive）专用 profile 与 `optics_import_reflective` 接入工具，schemaVersion 1。
+- 逐面契约校验：反射/折射/空气材料、面型（平面/球面/圆锥/偶次非球面）、R/k、口径/中心孔、厚度、真实采样光线、外部数值与可行性字段。
+- 专用面板 `ReflectiveDashboard`：结果总览、同轴真实矢高布局与结构表、外部可行性/公差红色警示、外部报告预览与 ZMX 导出；不含旧 Optiland 按钮。
+- 反射专用报告模板与受控 ZMX 归档：校验镜面数量和非球面标记，UTF-16LE 原样保存，`【最新版】<slug>_第N轮.zmx` 唯一入口，旧导出进入 `_obsolete`。
+- `docs/REFLECTIVE-CONTRACT.md`、合成契约样例、后端/前端隔离契约测试。
+
+### Changed
+
+- 反射 profile 与旧 Optiland 透射引擎严格隔离，旧 build/evaluate/optimize/feasibility 接口拒绝处理反射项目；同名旧透射项目不会被覆盖。
+- README 与 skill 明确区分两个 profile；不提供反射求解器时只接入外部脚本结果，不伪造计算。
+
 ## [0.3.0] — 2026-12-26
 
 ### Added

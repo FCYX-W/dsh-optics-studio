@@ -1,0 +1,373 @@
+{
+  "slug": "reflective-demo",
+  "title": "折反式红外物镜（契约测试示例，非真实设计）",
+  "profile": "reflective",
+  "subtype": "catadioptric",
+  "description": "SYNTHETIC TEST FIXTURE：仅用于验证反射/折反面板、报告和接口契约，所有指标与光线均为演示数据，不构成光学设计或制造依据。",
+  "spec": {
+    "工作波段": "3–5 µm（示例）",
+    "有效焦距": "100 mm（示例）",
+    "相对孔径": "F/2（示例）",
+    "视场": "±0.8°（示例）",
+    "备注": "SYNTHETIC FIXTURE"
+  },
+  "capabilities": {
+    "reflectiveLayout": true,
+    "nativeReflectiveCalculation": false,
+    "toleranceRecompute": false,
+    "zmx": true
+  },
+  "topology": {
+    "layoutMode": "coaxial",
+    "folds": 2,
+    "obscurationRatio": 0.32
+  },
+  "reflective": {
+    "schemaVersion": 1,
+    "subtype": "catadioptric",
+    "layoutMode": "coaxial",
+    "status": "received",
+    "round": 1,
+    "engine": {
+      "name": "SYNTHETIC CONTRACT FIXTURE — not a real calculation",
+      "version": "test-only",
+      "isZemaxMeasured": false
+    },
+    "surfaces": [
+      {
+        "index": 0,
+        "label": "OBJ",
+        "kind": "object",
+        "surfaceType": "plane",
+        "zMm": -60,
+        "thicknessMm": 60
+      },
+      {
+        "index": 1,
+        "label": "矫正镜前表面",
+        "kind": "refractor",
+        "surfaceType": "evenAsphere",
+        "zMm": 0,
+        "radiusMm": -120,
+        "conic": 0,
+        "asphere": [
+          {
+            "order": 4,
+            "coefficient": 1.2e-8
+          },
+          {
+            "order": 6,
+            "coefficient": -2e-12
+          }
+        ],
+        "thicknessMm": 6,
+        "aperture": {
+          "outerDiameterMm": 86
+        },
+        "material": "ZNSE",
+        "isReflective": false
+      },
+      {
+        "index": 2,
+        "label": "矫正镜后表面",
+        "kind": "refractor",
+        "surfaceType": "sphere",
+        "zMm": 6,
+        "radiusMm": -110,
+        "thicknessMm": 65,
+        "aperture": {
+          "outerDiameterMm": 82
+        },
+        "material": "ZNSE",
+        "isReflective": false
+      },
+      {
+        "index": 3,
+        "label": "主镜（带中心孔）",
+        "kind": "reflector",
+        "surfaceType": "conic",
+        "zMm": 71,
+        "radiusMm": -160,
+        "conic": -0.92,
+        "thicknessMm": 28,
+        "aperture": {
+          "outerDiameterMm": 78,
+          "innerDiameterMm": 22
+        },
+        "material": "MIRROR",
+        "isReflective": true,
+        "role": "primary",
+        "isStop": true
+      },
+      {
+        "index": 4,
+        "label": "次镜",
+        "kind": "reflector",
+        "surfaceType": "conic",
+        "zMm": 45,
+        "radiusMm": -45,
+        "conic": -0.5,
+        "thicknessMm": 35,
+        "aperture": {
+          "outerDiameterMm": 22
+        },
+        "material": "MIRROR",
+        "isReflective": true,
+        "role": "secondary"
+      },
+      {
+        "index": 5,
+        "label": "IMA",
+        "kind": "image",
+        "surfaceType": "plane",
+        "zMm": 80
+      }
+    ],
+    "elements": [
+      {
+        "id": "corrector",
+        "kind": "lens",
+        "label": "矫正镜（示例）",
+        "surfaces": [
+          1,
+          2
+        ],
+        "material": "ZNSE",
+        "substrateThicknessMm": 6
+      },
+      {
+        "id": "primary",
+        "kind": "mirror",
+        "label": "主镜",
+        "surfaces": [
+          3
+        ],
+        "material": "MIRROR",
+        "substrateThicknessMm": 12,
+        "mountClearanceMm": 8
+      },
+      {
+        "id": "secondary",
+        "kind": "mirror",
+        "label": "次镜",
+        "surfaces": [
+          4
+        ],
+        "material": "MIRROR",
+        "substrateThicknessMm": 8,
+        "mountClearanceMm": 5
+      },
+      {
+        "id": "baffle",
+        "kind": "baffle",
+        "label": "中心遮拦/挡光筒（仅拓扑示例）",
+        "surfaces": []
+      }
+    ],
+    "sampleRays": [
+      {
+        "label": "上边缘示例光线",
+        "kind": "marginal",
+        "points": [
+          {
+            "zMm": -60,
+            "yMm": 22
+          },
+          {
+            "zMm": 0,
+            "yMm": 21,
+            "surfaceIndex": 1
+          },
+          {
+            "zMm": 6,
+            "yMm": 21,
+            "surfaceIndex": 2
+          },
+          {
+            "zMm": 71,
+            "yMm": 12,
+            "surfaceIndex": 3
+          },
+          {
+            "zMm": 45,
+            "yMm": 5,
+            "surfaceIndex": 4
+          },
+          {
+            "zMm": 80,
+            "yMm": -0.8,
+            "surfaceIndex": 5
+          }
+        ]
+      },
+      {
+        "label": "下边缘示例光线",
+        "kind": "marginal",
+        "points": [
+          {
+            "zMm": -60,
+            "yMm": -22
+          },
+          {
+            "zMm": 0,
+            "yMm": -21,
+            "surfaceIndex": 1
+          },
+          {
+            "zMm": 6,
+            "yMm": -21,
+            "surfaceIndex": 2
+          },
+          {
+            "zMm": 71,
+            "yMm": -12,
+            "surfaceIndex": 3
+          },
+          {
+            "zMm": 45,
+            "yMm": -5,
+            "surfaceIndex": 4
+          },
+          {
+            "zMm": 80,
+            "yMm": 0.8,
+            "surfaceIndex": 5
+          }
+        ]
+      },
+      {
+        "label": "轴外示例光线",
+        "kind": "chief",
+        "points": [
+          {
+            "zMm": -60,
+            "yMm": 15
+          },
+          {
+            "zMm": 0,
+            "yMm": 12,
+            "surfaceIndex": 1
+          },
+          {
+            "zMm": 6,
+            "yMm": 12,
+            "surfaceIndex": 2
+          },
+          {
+            "zMm": 71,
+            "yMm": 18,
+            "surfaceIndex": 3
+          },
+          {
+            "zMm": 45,
+            "yMm": 10,
+            "surfaceIndex": 4
+          },
+          {
+            "zMm": 80,
+            "yMm": 6,
+            "surfaceIndex": 5
+          }
+        ]
+      }
+    ],
+    "checks": [
+      {
+        "id": "demo-evidence",
+        "label": "数据性质",
+        "status": "synthetic-fixture",
+        "detail": "不是实算结果"
+      }
+    ]
+  },
+  "measurements": {
+    "engine": "SYNTHETIC FIXTURE（非真实追迹）",
+    "firstOrder": {
+      "eflMm": 100,
+      "realFNum": 2,
+      "paraxialFNum": 2,
+      "totalLengthMm": 140,
+      "bflMm": 9
+    },
+    "rmsSpotUm": 3.42,
+    "isSynthetic": true,
+    "notes": "演示数字，不是光线追迹或 Zemax 实测；不得用于设计判断。",
+    "mtf": {
+      "series": [
+        {
+          "label": "示例 轴上",
+          "x": [
+            0,
+            0.25,
+            0.5,
+            0.75,
+            1
+          ],
+          "y": [
+            0.72,
+            0.6044,
+            0.5074,
+            0.4259,
+            0.3575
+          ],
+          "atNyquist": 0.3575
+        },
+        {
+          "label": "示例 轴外",
+          "x": [
+            0,
+            0.25,
+            0.5,
+            0.75,
+            1
+          ],
+          "y": [
+            0.58,
+            0.4869,
+            0.4087,
+            0.3431,
+            0.288
+          ],
+          "atNyquist": 0.288
+        }
+      ]
+    },
+    "spot": {
+      "rows": [
+        {
+          "field": 0,
+          "rmsSpotUm": 3.1,
+          "label": "示例轴上"
+        },
+        {
+          "field": 0.8,
+          "rmsSpotUm": 3.7,
+          "label": "示例轴外"
+        }
+      ]
+    }
+  },
+  "feasibility": {
+    "status": "demo-only",
+    "verdict": "SYNTHETIC FIXTURE / 非实算",
+    "assumptions": [
+      "示例公差仅用于界面测试，不是供应商承诺。"
+    ],
+    "physicalValidity": {
+      "status": "demo-only",
+      "note": "示例不执行真实几何检查。",
+      "checks": [
+        {
+          "id": "example",
+          "label": "演示检查",
+          "status": "demo-only"
+        }
+      ]
+    },
+    "limitations": [
+      "SYNTHETIC FIXTURE：真实公差、镀膜、热分析与样机验证均未执行。"
+    ]
+  },
+  "zmxText": "VERS 2001\r\nAUTH 20261226\r\nTEST SYNTHETIC CONTRACT FIXTURE — NOT A DESIGN\r\nUNIT MM X WAV O,\r\nWAVM 1 4.0000 1\r\nSURF 0\r\nCOMM OBJ\r\nTYPE STANDARD\r\nCURV 0\r\nDISZ 60\r\nDIAM 0\r\nSURF 1\r\nCOMM DEMO CORRECTOR FRONT\r\nTYPE EVENASPH\r\nCURV -0.008333333\r\nDISZ 6\r\nGLAS ZNSE\r\nDIAM 43\r\nPARM 1 1.2e-8\r\nPARM 2 -2e-12\r\nSURF 2\r\nCOMM DEMO CORRECTOR BACK\r\nTYPE STANDARD\r\nCURV -0.009090909\r\nDISZ 65\r\nGLAS ZNSE\r\nDIAM 41\r\nSURF 3\r\nCOMM DEMO PRIMARY MIRROR\r\nTYPE COORDBRK\r\nPARM 1 0\r\nSURF 4\r\nCOMM DEMO PRIMARY MIRROR\r\nTYPE EVENASPH\r\nSTOP\r\nCURV -0.00625\r\nDISZ 28\r\nGLAS MIRROR\r\nDIAM 39\r\nCONI -0.92\r\nSURF 5\r\nCOMM DEMO SECONDARY MIRROR\r\nTYPE COORDBRK\r\nSURF 6\r\nCOMM DEMO SECONDARY MIRROR\r\nTYPE STANDARD\r\nCURV -0.022222222\r\nDISZ 35\r\nGLAS MIRROR\r\nDIAM 11\r\nCONI -0.5\r\nSURF 7\r\nCOMM DEMO IMAGE\r\nTYPE STANDARD\r\nCURV 0\r\nDISZ 0\r\nDIAM 12",
+  "isSyntheticDemo": true
+}
