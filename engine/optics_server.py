@@ -28,6 +28,7 @@ sys.stdout = sys.stderr
 
 import numpy as np  # noqa: E402
 from optiland import optic, materials  # noqa: E402
+from optiland.materials.material_spec import MatchPolicy  # noqa: E402
 from optiland.fileio import load_optiland_file, save_optiland_file  # noqa: E402
 from optiland.analysis import SpotDiagram  # noqa: E402
 from optiland.mtf import FFTMTF  # noqa: E402
@@ -53,6 +54,20 @@ MATERIAL_MAP = {
     "SILICON": ("Si", "Li-293K"),
     "SI": ("Si", "Li-293K"),
 }
+# Visible glasses are resolved by Optiland's bundled refractiveindex.info
+# SCHOTT catalog. These names are valid OpticStudio SCHOTT glasses and are
+# written verbatim by _zmx_text. Keep the spectral boundary explicit: these
+# Sellmeier fits are not valid for thermal-infrared designs.
+VISIBLE_GLASS_MAP = {
+    "N-BK7": ("N-BK7", "SCHOTT"),
+    "N-SF11": ("N-SF11", "SCHOTT"),
+    "N-SK16": ("N-SK16", "SCHOTT"),
+    "N-F2": ("N-F2", "SCHOTT"),
+    "N-SF2": ("N-SF2", "SCHOTT"),
+    "N-SF10": ("N-SF10", "SCHOTT"),
+}
+VISIBLE_WAVE_MIN_UM = 0.38
+VISIBLE_WAVE_MAX_UM = 0.78
 
 
 def emit(obj):
@@ -83,10 +98,34 @@ def _material(name: str):
     key = str(name or "").strip().upper()
     if not key or key in {"AIR", "VACUUM", ""}:
         return "air"
+    if key in VISIBLE_GLASS_MAP:
+        label, reference = VISIBLE_GLASS_MAP[key]
+        return materials.Material(label, reference=reference, match_policy=MatchPolicy.STRICT)
     if key not in MATERIAL_MAP:
-        raise ValueError(f"未映射的红外材料: {name}")
+        raise ValueError(f"未映射的光学材料: {name}（当前支持热红外材料 Ge/Si/ZnSe 与可见光 SCHOTT N-BK7/N-SF11/N-SK16/N-F2/N-SF2/N-SF10）")
     label, reference = MATERIAL_MAP[key]
     return materials.Material(label, reference=reference)
+
+
+def _is_visible_glass(name: str) -> bool:
+    return str(name or "").strip().upper() in VISIBLE_GLASS_MAP
+
+
+def _validate_material_spectrum(glass_names, waves_um):
+    """Reject extrapolating a catalog glass outside its physical window."""
+    visible = sorted({str(n).strip().upper() for n in glass_names if _is_visible_glass(n)})
+    if visible:
+        bad = [float(w) for w in waves_um if not (VISIBLE_WAVE_MIN_UM <= float(w) <= VISIBLE_WAVE_MAX_UM)]
+        if bad:
+            raise ValueError(f"可见光玻璃 {', '.join(visible)} 仅允许在 0.38–0.78 µm 内追迹；超出范围: {bad} µm。")
+        for name in visible:
+            mat = _material(name)
+            lo = (mat.material_data or {}).get("min_wavelength")
+            hi = (mat.material_data or {}).get("max_wavelength")
+            if lo is not None and hi is not None:
+                bad_cat = [float(w) for w in waves_um if not (float(lo) <= float(w) <= float(hi))]
+                if bad_cat:
+                    raise ValueError(f"{name} 在 Optiland 内置目录的有效折射率范围为 {lo}–{hi} µm，超出范围: {bad_cat} µm。")
 
 
 def _material_name(surface) -> str:
@@ -593,7 +632,8 @@ def op_feasibility(req):
         "rmsLimitUm": num("rmsLimitUm", 17.0, 0.001, 100000.0),
         "mtfNyquistMin": num("mtfNyquistMin", 0.3, 0.0, 1.0),
         "eflShiftPct": num("eflShiftPct", 1.0, 0.0, 100.0),
-        "rmsDegradePct": num("rmsDegradePct", 20.0, 0.0, 10000.0),
+        # The public bridge spelling is rmsDegradationPct; accept it as an alias.
+        "rmsDegradePct": num("rmsDegradePct", num("rmsDegradationPct", 20.0, 0.0, 10000.0), 0.0, 10000.0),
         "mtfDropMax": num("mtfDropMax", 0.05, 0.0, 1.0),
     }
     efl_target = num("eflTargetMm", 50.0, 0.001, 100000.0)
@@ -880,8 +920,10 @@ def op_feasibility(req):
     for ar in air_ratios:
         if ar["ratioToSmallerDiameter"] is not None and 0 <= ar["ratioToSmallerDiameter"] < 0.02:
             concerns.append(f"{ar['between']} 实际最小空气间隔 {ar['gapMm']:.3f} mm，仅约为相邻口径的 {ar['ratioToSmallerDiameter'] * 100:.2f}%，装配间隙很紧、隔圈/压圈设计难度较高。")
-    if lenses:
+    if len(lenses) > 1:
         concerns.append("当前为多片分离式装调，元件偏心/倾斜灵敏度和最终胶合/镜筒定位方式需结构工程师确认。")
+    elif len(lenses) == 1:
+        concerns.append("当前为单片（或单一胶合组）折射元件，无镜间空气间隔；需由结构设计确定镜片定心、压圈/镜筒固定与后焦装配公差。")
     if not concerns:
         concerns.append("从已有几何指标未发现明显工艺红线；仍须结构工程师复核装夹、定心、镀膜与成本。")
     manufact = {
@@ -904,6 +946,9 @@ def op_feasibility(req):
 
     # Strip non-JSON tolerance objects from metadata already captured.
     public_tols = [meta for meta, _tol in tol_items]
+    visible_design_tol = any(_is_visible_glass(mat_name(i)) for i in range(1, n_s - 1))
+    index_note = ("材料公差为 Optiland IndexTolerance 的等效 d 线折射率偏差 Δn_d；可见光版未单独建模各玻璃的完整色散曲线公差或供应商实测分布。" if visible_design_tol else "材料公差为 Optiland IndexTolerance 的等效 d 线折射率偏差 Δn_d；不是 LWIR 波段直接测量的折射率公差。")
+    environment_note = ("本版未加入调焦/后焦补偿；后截距按固定值±airGapMm 扰动，也未执行热离焦/无热化、杂散光/鬼像、镀膜或样机验证。" if visible_design_tol else "本版未加入调焦/后焦补偿；后截距按固定值±airGapMm 扰动，也未执行热离焦/无热化、冷反射/杂散光或样机验证。")
     result = {
         "engine": "Optiland 0.7.0", "kind": "manufacturability-and-tolerance",
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -924,8 +969,8 @@ def op_feasibility(req):
             "公差限是预筛假设，不是供应商承诺；默认风险按公差限=±3σ 的对称截断正态抽样。",
             "几何实体检查只覆盖当前一组镜片：不模拟镜筒、压圈、胶层、倒角与装配工具；外径和矢高按未倒角理想曲面计算。",
             "灵敏度与蒙特卡洛仅移动已存在的半径、中心厚度、空气间隔、后截距、等效 Δn_d、元件偏心和倾斜；未包含表面不规则度、局部光圈、粗糙度、材料批次梯度、镀膜均匀性等。",
-            "材料公差为 Optiland IndexTolerance 的等效 d 线折射率偏差 Δn_d；不是 LWIR 波段直接测量的折射率公差。",
-            "本版未加入调焦/后焦补偿；后截距按固定值±airGapMm 扰动，也未执行热离焦/无热化、冷反射/杂散光或样机验证。",
+            index_note,
+            environment_note,
         ],
     }
     progress("公差分析完成：已合并灵敏度 / RSS / 最坏情况 / 蒙特卡洛良率；模型已恢复到名义状态。")
@@ -939,13 +984,16 @@ def op_connect(_req):
 
 def op_build(req):
     global CURRENT, CURRENT_PATH, META
-    name = req.get("title", "IR design")
+    name = req.get("title", "Optical design")
     progress(f"建模 1/6：读取已批准结构「{name}」，校验面数据与目标规格…", 1, 6)
     s = optic.Optic(name=name)
     s.surfaces.add(index=0, radius=np.inf, thickness=np.inf, material="air")
     raw_surfaces = req.get("surfaces") or []
     if len(raw_surfaces) < 3:
         raise ValueError("surfaces 至少需含 OBJ、透射面和 IMAG")
+    wl_pre = req.get("waves") or [{"um": 10, "weight": 1}]
+    glass_pre = [str(row.get("material") or "") for row in raw_surfaces[1:-1]]
+    _validate_material_spectrum(glass_pre, [float(w["um"]) for w in wl_pre])
     img_index = len(raw_surfaces) - 1
     for i, row in enumerate(raw_surfaces[1:], start=1):
         is_image = i == img_index
@@ -975,7 +1023,7 @@ def op_build(req):
             s.fields.add(x=float(f.get("x", 0)), y=float(f.get("y", 0)))
         else:
             s.fields.add(y=float(f.get("y", 0)))
-    wl = req.get("waves") or [{"um": 10, "weight": 1}]
+    wl = wl_pre
     primary_um = float(wl[len(wl) // 2].get("um")) if wl else 10
     for w in wl:
         s.wavelengths.add(value=float(w["um"]), is_primary=(float(w["um"]) == primary_um))
@@ -1051,7 +1099,6 @@ def op_optimize(req):
     # permits it. The declared user limit is still checked separately.
     max_center = min(tgt(15.0, "maxCenterThicknessMm", "maxCenter"), 10.0)
     max_air = 30.0
-    min_bfl, max_bfl = 15.0, 100.0
 
     def material_name_i(i):
         return (_material_name(o.surfaces[i]) or "AIR").upper()
@@ -1070,6 +1117,16 @@ def op_optimize(req):
             lens_pairs.append((a, i + 1))
         i += 1
 
+    visible_design = any(_is_visible_glass(_material_name(o.surfaces[a])) for a, _b in lens_pairs)
+    if visible_design:
+        # A visible triplet is not allowed to "cheat" by turning into three thick
+        # plates separated by centimetre air gaps.  Keep its search inside a
+        # realistic compact Cooke-type envelope; the declared user limits are
+        # still enforced separately.  Infrared designs keep their previous values.
+        max_center = min(max_center, max(4.5, min(8.0, 0.12 * target_efl)))
+        max_air = max(2.0, min(8.0, 0.12 * target_efl))
+    min_bfl, max_bfl = (min(15.0, max(1.0, target_efl * 0.1)), max(100.0, target_efl * 2.0)) if visible_design else (15.0, 100.0)
+
     radius_idx = sorted({int(v["surface"]) for v in req_vars
                          if str(v.get("field", "")).lower() == "radius" and 1 <= int(v.get("surface", 0)) < n - 1})
     if not radius_idx:
@@ -1086,7 +1143,12 @@ def op_optimize(req):
         r0 = float(o.surfaces[idx].geometry.radius)
         if not math.isfinite(r0) or abs(r0) < 1e-9:
             continue
-        if r0 > 0:
+        if visible_design:
+            # 可见光双片/三片在 EFL=50 mm 时合理半径可远小于 25 mm；
+            # 仍保留 |R| 上限，并允许强弯月面到 |R|=2 mm。
+            rmax = min(2500.0, max(1000.0, abs(r0) * 4.0))
+            bounds = (2.0, rmax) if r0 > 0 else (-rmax, -2.0)
+        elif r0 > 0:
             bounds = (25.0, min(2500.0, max(1500.0, abs(r0) * 4.0)))
         else:
             bounds = (max(-2500.0, min(-1500.0, abs(r0) * 4.0 * -1.0)), -20.0)
@@ -1119,6 +1181,8 @@ def op_optimize(req):
     max_field = max((abs(v) for v in fields), default=1.0) or 1.0
     waves = [float(w.value) for w in o.wavelengths]
     primary = float(o.primary_wavelength)
+    wave_span = (max(waves) - min(waves)) if waves else 0.0
+    primary_tol = max(1e-12, wave_span * 0.001)
 
     def edge_thicknesses():
         """Clear-aperture edge thickness using paraxial envelope + 1 mm allowance."""
@@ -1191,9 +1255,16 @@ def op_optimize(req):
         try:
             setvars(x)
             vals = []
-            nr = 2
+            nr = 3 if visible_design else 2
             points = 2 * (1 + 3 * nr * (nr + 1))  # x and y of every traced sample
             for fld in fields:
+                # In the visible band, centring every wavelength independently
+                # hides lateral colour (different colours land at different
+                # image heights).  Gather the samples for one field first and
+                # subtract one shared centroid so sphero-chromatic residuals
+                # and lateral colour are both penalised.  Infrared keeps its
+                # established per-wavelength centring.
+                samples = []
                 for wl in waves:
                     try:
                         ray = o.trace(0.0, fld / max_field, wl, num_rays=nr, record=False)
@@ -1201,13 +1272,33 @@ def op_optimize(req):
                         yy = np.asarray(ray.y, dtype=float)
                         if not (np.all(np.isfinite(xx)) and np.all(np.isfinite(yy))):
                             raise ValueError("non-finite ray hits")
-                        xx = xx - np.mean(xx); yy = yy - np.mean(yy)
-                        # Every sampled ray contributes; 1 mm axial error -> 100 residual units.
-                        weight = 1.0 if abs(wl - primary) < 0.5 else 0.75
-                        vals.extend((weight * xx * 100.0).tolist())
-                        vals.extend((weight * yy * 100.0).tolist())
+                        weight = 1.0 if abs(wl - primary) <= primary_tol else 0.75
+                        samples.append((xx, yy, weight))
                     except Exception:
-                        vals.extend([5000.0] * points)
+                        samples.append(None)
+                if visible_design:
+                    valid = [s for s in samples if s is not None]
+                    if valid:
+                        wsum = sum(float(s[2]) * len(s[0]) for s in valid)
+                        xref = sum(float(s[2]) * float(np.sum(s[0])) for s in valid) / wsum
+                        yref = sum(float(s[2]) * float(np.sum(s[1])) for s in valid) / wsum
+                    for s in samples:
+                        if s is None:
+                            vals.extend([5000.0] * points)
+                        else:
+                            xx, yy, weight = s
+                            vals.extend((weight * (xx - xref) * 100.0).tolist())
+                            vals.extend((weight * (yy - yref) * 100.0).tolist())
+                else:
+                    for s in samples:
+                        if s is None:
+                            vals.extend([5000.0] * points)
+                        else:
+                            xx, yy, weight = s
+                            xx = xx - np.mean(xx); yy = yy - np.mean(yy)
+                            # Every sampled ray contributes; 1 mm axial error -> 100 residual units.
+                            vals.extend((weight * xx * 100.0).tolist())
+                            vals.extend((weight * yy * 100.0).tolist())
             try:
                 efl = float(o.paraxial.f2())
             except Exception:
@@ -1233,7 +1324,7 @@ def op_optimize(req):
             return np.full(len(fields) * len(waves) * 2 + 5, 50.0, dtype=float)
 
     cost0 = 0.5 * float(np.dot(residual(x0), residual(x0)))
-    nfev = max(60, min(900, int(req.get("cycles") or 5) * 60))
+    nfev = max(60, min(1800, int(req.get("cycles") or 5) * (120 if visible_design else 60)))
     progress(f"开始局部优化：{len(var_desc)} 个半径/厚度变量，最多 {nfev} 次残差评估；真实光线 RMS 目标")
     try:
         sol = least_squares(residual, x0, bounds=(lo, hi), method="trf", x_scale="jac",

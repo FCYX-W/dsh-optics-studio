@@ -45,6 +45,7 @@ function mount(initialState, actionHandler) {
   const hooks = { values: [], effectDeps: {}, i: 0, dirty: false }
   const React = {
     createElement(type, props, ...children) { return { type, props: { ...(props || {}), children: children.flat(Infinity) } } },
+    useRef(init) { return { current: init } },
     useState(init) {
       const i = hooks.i++
       if (!(i in hooks.values)) hooks.values[i] = typeof init === 'function' ? init() : init

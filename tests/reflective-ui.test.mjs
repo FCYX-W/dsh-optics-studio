@@ -10,9 +10,10 @@ const SRC = readFileSync(fileURLToPath(new URL('../lib/client.js', import.meta.u
 
 function loadClient() {
   let def
-  const hooks = { values: [] }
+  const hooks = { values: [], i: 0 }
   const React = {
     createElement(type, props, ...children) { return { type, props: { ...(props || {}), children: children.flat(Infinity) } } },
+    useRef(init) { return { current: init } },
     useState(init) { const i = hooks.i++; if (!(i in hooks.values)) hooks.values[i] = init; return [hooks.values[i], (v) => { hooks.values[i] = typeof v === 'function' ? v(hooks.values[i]) : v }] },
     useEffect() {}, Component: class {},
   }

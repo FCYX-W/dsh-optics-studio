@@ -2,12 +2,12 @@
 
 把“提指标 → 查资料、算理论 → 给候选并等用户选 → 建模 → 仿真实测 → 分轮优化 → 可制造性/公差预筛 → 自动返工 → ZMX 核对 → 报告”串成一个可追溯工作流的 DeepSeek Harness（DSH）插件 + Skill。
 
-> **English summary.** `dsh-optics-studio` is a DeepSeek Harness plugin and skill for coaxial optical-system design. For refractive systems it searches documented starting-point ideas, computes first-order feasibility, asks the user to choose a candidate, then builds and optimizes a real sequential ray-tracing model with [Optiland](https://github.com/HarrisonKramer/optiland), performs solid-geometry and tolerance checks, and stops after three failed automatic redesign passes. Version 0.4 added a **dedicated reflective / catadioptric workbench** that validates and displays real results produced by a specialist reflective solver through a strict import contract, with its own layout, feasibility, report and latest-version `.zmx` archive. It never sends a reflective prescription through the legacy refractive engine. Version 0.5 extends that workbench with full conic/even-asphere sag geometry, segment rays with propagation arrows, structured requirement/actual/verdict tables, full optimization-round history, spot scatter diagrams, and hard-gated tolerance summaries (linear worst/RSS, Monte Carlo, compensation declaration). Version 0.6 adds **in-panel project loading**: a native “选择工程文件夹…” button opens any valid DSH project directly from disk, saved/known projects appear as clickable chips, and a dedicated reflective button opens the reflective workbench straight on its optimization rounds. **All Optiland numerical results are Optiland results, not Zemax measurements; external-solver results retain the provenance declared in their import.** The UI is currently Chinese.
+> **English summary.** `dsh-optics-studio` is a DeepSeek Harness plugin and skill for coaxial optical-system design. For refractive systems it searches documented starting-point ideas, computes first-order feasibility, asks the user to choose a candidate, then builds and optimizes a real sequential ray-tracing model with [Optiland](https://github.com/HarrisonKramer/optiland), performs solid-geometry and tolerance checks, and stops after three failed automatic redesign passes. Version 0.4 added a **dedicated reflective / catadioptric workbench** that validates and displays real results produced by a specialist reflective solver through a strict import contract, with its own layout, feasibility, report and latest-version `.zmx` archive. It never sends a reflective prescription through the legacy refractive engine. Version 0.5 extends that workbench with full conic/even-asphere sag geometry, segment rays with propagation arrows, structured requirement/actual/verdict tables, full optimization-round history, spot scatter diagrams, and hard-gated tolerance summaries (linear worst/RSS, Monte Carlo, compensation declaration). Version 0.6 adds **in-panel project loading**: a native “选择工程文件夹…” button opens any valid DSH project from disk, saved/known projects appear as clickable chips, and a dedicated reflective button opens the reflective workbench straight on its optimization rounds. Version 0.7 adds **visible-light (0.38–0.78 μm) refractive design** beside the preserved thermal-infrared workflow: automatic SCHOTT-glass candidate sets (N-BK7 / N-SF11 / N-SK16 / N-F2), F/d/C sampling, real visible-ray tracing and chromatic optimization, band-aware prototype tolerance presets and MTF screens, visible reports and the same ZMX export/archive path. **All Optiland numerical results are Optiland results, not Zemax measurements; external-solver results retain the provenance declared in their import.** The UI is currently Chinese.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)
 ![DSH](https://img.shields.io/badge/DeepSeek%20Harness-plugin-4B6BFB)
-![Version](https://img.shields.io/badge/version-0.6.0-success)
+![Version](https://img.shields.io/badge/version-0.7.0-success)
 
 ## 它解决什么问题
 
@@ -42,16 +42,26 @@
 
 | 模块 | 已实现内容 |
 |---|---|
-| 规格与理论 | 波长/波段、EFL、F/#、像高、Nyquist、艾里斑/截止频率换算；薄透镜近轴分配；生成并评分候选结构 |
-| 约束建模 | 共轴定焦序列光学；Ge/ZnSe/Si 等材料路线；空气间隔、中心/边缘厚度、总长、半口径与真实光线包络 |
-| 真实仿真 | Optiland 顺序追迹、RMS 点列半径/像元倍数、FFT MTF、主波长子午/弧矢曲线、Nyquist 标记 |
+| 规格与理论 | 波长/波段、EFL、F/#、像高、Nyquist、艾里斑/截止频率换算；薄透镜/ABCD 近轴分配；**按波段自动路由**：红外 Ge/ZnSe/Si 或可见光 SCHOTT 玻璃（N-BK7/N-SF11/N-SK16/N-F2）；生成并评分候选结构 |
+| 约束建模 | 共轴定焦序列光学；红外 Ge/ZnSe/Si 与可见光真实 SCHOTT 玻璃；空气间隔、中心/边缘厚度、总长、半口径与真实光线包络；可见光 3 片 Cooke 三分离式含两段空气间隔和 F/d/C 权重 |
+| 真实仿真 | Optiland 顺序追迹、可见/红外逐波长色散、RMS 点列半径/像元倍数、FFT MTF、主波长子午/弧矢曲线、Nyquist 标记；可见光按各波长追迹并由跨波长残差抑制离焦/位置色差 |
 | 优化 | 仅调已批准结构内半径、中心厚度、空气间隔；每轮另存版本；评价函数带厚度/间隙约束；退化可回退 |
 | 几何硬门 | 全口径局部厚度、相邻镜片按真实矢高求实际最小间隙、过盈位置/半径、边沿斜率；穿模一票否决 |
-| 公差预筛 | 27 项扰动：半径、中心厚、空气/后截距、等效折射率 Δn、元件 X/Y 偏心、绕轴倾斜；灵敏度、RSS、线性最坏、100 次蒙特卡洛、均值/P05/P95、Wilson 95% CI、直方图 |
+| 公差预筛 | 逐项扰动灵敏度（可见光约束例 27 项，随口径/片数/表面数变化）：半径、中心厚、空气/后截距、等效折射率 Δn、元件 X/Y 偏心、绕轴倾斜；灵敏度、RSS、线性最坏、可覆盖次数的蒙特卡洛（标准评估默认 100 次）、均值/P05/P95、Wilson 95% CI、直方图；**公差限与 MTF 门限按波段取默认并允许覆盖** |
 | 自动返工 | 最多 3 次同拓扑重设与重优化；每次动作、结果、失败原因写入项目与面板；耗尽后 `needs-redesign` |
 | 结果交付 | `project.json`、`design.opt.json`、轮次版本、Markdown 报告、原生`.zmx`及 `【最新版】`醒目文件名与 `_obsolete` 归档 |
 | 面板 | 需求与理论、候选与选择、建模与优化、可行性分析、报告与记录、Zemax 手工录入；实时进度、折叠日志、错误保护、复制/下载；**面板内“选择工程文件夹…”直接载入任意有效工程**、已知工程快捷入口、紫色“反射 / 折反工作台”一键入口直达优化轮次 |
 | 反射/折反接入 | 独立 `profile:"reflective"`；外部真实求解结果校验/持久化；K 覆盖抛物面、双曲面与椭球面；偶次非球面全系数真实矢高；多格式采样光线与方向箭头；规格对照、轮次、散点、公差硬门、报告、受控 ZMX 归档 |
+
+## 0.7.0 新增：可见光全流程（红外能力保留）
+
+`optics_theory`/面板会把完整位于 **0.38–0.78 µm** 的波段识别为可见光 `band:"VIS"`；8–12 µm 等原有红外路径、材料、公差默认值和示例保持不变。可见光不是只换波长标签，而是走同一套真实追迹、优化、可行性硬门、自动返工、ZMX 与报告链路：
+
+- **三种可见光候选与真实材料**：`singlet-nbk7`（N-BK7 单片弯月）、`doublet-nbk7-nsf11`（N-BK7/N-SF11 空气间隔消色差双片）、`triplet-cooke-nsk16-nf2`（N-SK16/N-F2/N-SK16 经典 Cooke 三片）。材料是 SCHOTT 真实玻璃型号，由 Optiland 内置色散库逐波长计算；推荐规则综合 F/# 与视场，F/4、半视场 5° 推荐 Cooke 三片并给出对应理由。
+- **可见光采样与种子**：覆盖 F/d/C 时默认 `F=0.4861 µm`、`d=0.5876 µm`（权重 2）、`C=0.6563 µm`（权重 1），更窄波段在带内等分；经典 Cooke 以公开 50 mm 处方按焦距比例缩放并将中片中心厚设为 2.2 mm，光阑在表面 4。它只是起点，是否达标以真实追迹为准。
+- **可见光默认公差预筛（可覆盖）**：半径 ±0.01 mm、中心厚 ±0.02 mm、空气间隔/后截距 ±0.01 mm、等效 Δn_d ±0.0002、偏心 ±0.01 mm、倾斜 ±0.01°；绝对预筛平均 RMS ≤ 像元尺寸（默认 5.5 µm）、Nyquist 最低 MTF ≥ 0.2（Nyquist 默认 90.91 cyc/mm）；相对稳健判据仍为 |ΔEFL| ≤ 1%、RMS 劣化 ≤ 20%、MTF 下降 ≤ 0.05，MC 稳健良率门槛 ≥ 95%。红外继续沿用 ±0.05 mm / ±0.0005 / ±0.05 mm / ±0.05°、MTF ≥ 0.3 的历史默认。
+- **可见光报告**：使用“可见光 0.4861–0.6563 µm、SCHOTT 冕牌/火石玻璃、跨波长追迹、二级光谱需额外验证”等实际上下文，不再出现冷反射或 8–12 µm 的模板文字；仍未完成实际镀膜/鬼像/积分球杂光、热漂移、机械装配与样机实测，不能把标称达标等同量产。
+- **边界**：只支持完整位于 0.38–0.78 µm 的可见光或 2.5–20 µm 红外；UV、跨可见/红外混合带和 0.78–2.5 µm 近红外/短波红外会明确拒绝，不静默外推玻璃折射率。可见光三条采样波长用于优化位置色差，不等同严格复消色差或完整二级光谱验收。
 
 ## 0.6.0 新增：面板内直接选择工程与反射工作台入口
 
@@ -164,6 +174,8 @@ node .\scripts\smoke-test.mjs
 
 一个可复现的规格模板见 [examples/request-lwir-50mm-f1.md](examples/request-lwir-50mm-f1.md)。示例仅说明如何描述需求；不附带任何“已通过验收”的镜头处方或实测结果。
 
+可见光可直接给：**“工作波段 0.4861–0.6563 µm（或 0.38–0.78 µm），EFL 50 mm，F/4，半视场 5°，探测器 1024×768、像元 5.5 µm，总长 ≤120 mm；先给候选并等我选择。”** F/4、半视场 5° 的例子推荐 Cooke 三片；也可按实际 F/#、视场比较单片或双片候选。报告里仍会明确“Optiland 数值结果，非 Zemax 实测”，并区分标称、相对稳健良率与绝对预筛结果。
+
 ## 在 DSH 面板里看什么
 
 打开左侧 **光学系统设计**：
@@ -201,7 +213,7 @@ node .\scripts\smoke-test.mjs
 - **反射 / 折反 profile 的边界**：0.5.0 的反射流程仅接入并校验**外部专用求解器**提交的真实结果；插件不把反射系统交给旧透射 Optiland 引擎，不补造 MTF、点列、公差或可行性。0.5.0 实现了同轴二维子午截面内的完整二次曲面/偶次非球面矢高、多格式采样线与方向箭头；离轴/折叠/倾斜偏心真实变换、自由曲面、原生反射 ZMX 生成与逐面结构回读仍不在本版范围。外部 ZMX 经格式与标记检查后归档，但面型等价性、坐标断点、优化变量及 OpticStudio 追迹需由专用脚本和用户核对。样例数据是合成契约样例，绝不能当设计交付。
 - **不自动读取 Zemax 手动改动**：你在 OpticStudio 修改并保存 ZMX 后，需要人工/后续扩展把改动对齐回 Optiland。插件之后导出仍以自身数值模型为准。
 - **几何硬门**：全口径局部厚度、相邻镜片按曲面矢高的实际最小间隙、过盈位置；存在穿模或厚度不成立时为“不可行，不能制造/装配/交付”，即使像质/良率数字好看也不改变结论。当前只做共轴旋转对称标准面几何检查。
-- **公差是预筛不是量产承诺**：默认零公差假设为半径/中心厚/空气间隔/后截距 ±0.05 mm、等效折射率 ±0.0005、元件偏心 ±0.05 mm、倾斜 ±0.05°；对称截断正态、无调焦补偿、抽样 100 次。应在实际加工方能力、材料批次和验收条件下复核。
+- **公差是预筛不是量产承诺**：红外默认沿用半径/中心厚/空气间隔/后截距 ±0.05 mm、等效折射率 ±0.0005、元件偏心 ±0.05 mm、倾斜 ±0.05°，MTF ≥ 0.3；可见光样机默认更紧（半径 ±0.01 mm、中心厚 ±0.02 mm、间隔 ±0.01 mm、Δn_d ±0.0002、偏心/倾斜 ±0.01 mm），RMS ≤ 像元、MTF ≥ 0.2。对称截断正态、无调焦补偿、抽样 100 次；公差限和门限均为可覆盖的预筛假设，不是供应商能力。应在实际加工方能力、材料批次和验收条件下复核。
 - **未包含**：热离焦/无热化、调焦环、冷光阑/冷反射、表面不规则度、局部光圈、粗糙度、批次梯度、镀膜均匀性、胶合/隔圈变形、杂散光、非球面/衍射面、自动机械封装设计。报告中必须标为未完成，不得声称已完成。
 - **自动返工**只改变已批准拓扑内的参数并重新优化，最多 3 次；不会自动增删镜片、换材料、拆合胶合、改圆锥系数。未通过时必须提醒用户更换初始结构、材料体系或指标，由用户决定。
 - **不内置光学处方库**：不包含专利文本、论文全文、第三方镜头图纸或 Zemax 安装文件；理论资料由会话中的检索记录引用，公开参考仅用于设计思路与来源可查的初始范围。
@@ -220,6 +232,7 @@ lib/reflective.mjs    反射/折反结果校验、专用报告与外部 ZMX 校�
 skills/...            折射与折反各自边界的强制流程 skill
 docs/REFLECTIVE-CONTRACT.md 反射接入 schema（含 0.5.0 矢高、光线、规格、轮次、点列、公差字段）与工具/面板/ZMX 契约
 tests/reflective-*.test.mjs 反射后端与前端契约测试（抛物面/双曲面/非球面真实矢高、segments/箭头、规格/轮次/散点/受控公差、隔离与合成样例）
+tests/visible-theory.test.mjs 可见光波段边界、F/d/C 权重、三种 SCHOTT 候选与推荐、Cooke 种子、报告模板和按波段公差默认值回归
 scripts/smoke-test.mjs 隔离烟测（Python 引擎 + 桥接）
 ```
 
@@ -230,6 +243,7 @@ node --check .\lib\reflective.mjs
 .\.venv\Scripts\python.exe -m py_compile .\engine\optics_server.py
 node --test .\tests\reflective-contract.test.mjs
 node .\tests\reflective-ui.test.mjs
+node --test .\tests\visible-theory.test.mjs
 node .\scripts\smoke-test.mjs
 ```
 

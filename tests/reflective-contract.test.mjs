@@ -117,7 +117,7 @@ test('reflective contract: real bridge isolation, durable report, pristine ZMX e
 
   // Reflective import/report/export must not require the legacy Python engine.
   let h = await (await fetch(`http://127.0.0.1:${port}/health`)).json()
-  assert.equal(h.ok, true); assert.equal(h.version, '0.6.0')
+  assert.equal(h.ok, true); assert.equal(h.version, '0.7.0')
 
   // A pre-existing refractive project with the same directory/slug must not be overwritten.
   mkdirSync(join(work, 'legacy-demo'), { recursive: true })
